@@ -46,7 +46,7 @@ spec:
               memory: 512Mi
           readinessProbe:
             httpGet:
-              path: /lab5-intentional-readiness-failure
+              path: /health
               port: http
             periodSeconds: 5
             timeoutSeconds: 2

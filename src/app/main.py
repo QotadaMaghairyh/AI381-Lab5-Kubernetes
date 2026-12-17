@@ -53,6 +53,7 @@ class Customer(BaseModel):
 async def observe(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
+    response.headers["X-Model-Version"] = meta["model_version"]
     path = request.url.path
     if path != "/metrics":
         LATENCY.labels(path).observe(time.perf_counter() - start)

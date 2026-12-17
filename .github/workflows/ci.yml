@@ -1,4 +1,4 @@
-# Lab 2: test every pull request; on main, build, smoke-test, scan and publish the image.
+# Lab 5: test every pull request; on main, build, smoke-test, scan and publish the image.
 # Every third-party action is pinned to a full commit SHA (tags can be moved: see the Trivy
 # compromise of March 2026). Update pins on purpose, never by accident.
 name: ci
@@ -42,7 +42,7 @@ jobs:
   build:
     name: build, scan and publish
     needs: test
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -50,12 +50,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Name the image after the commit
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> "$GITHUB_ENV"
       - name: Build
-        run: docker build --build-arg GIT_SHA="$GITHUB_SHA" -t "$IMAGE" .
+        run: docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" --build-arg GIT_SHA="$GITHUB_SHA" -t "$IMAGE" .
       - name: Smoke test the container
         run: |
-          docker run -d --name api -p 8000:8000 "$IMAGE"
+          docker run -d --name api -p 127.0.0.1:8000:8000 "$IMAGE"
           for i in $(seq 1 30); do curl -fs localhost:8000/health >/dev/null && break; sleep 1; done
           curl -fs localhost:8000/health | tee health.json
           curl -fs -X POST localhost:8000/predict -H "Content-Type: application/json" -d @sample_request.json
@@ -79,3 +79,32 @@ jobs:
             echo "| Digest | \`$DIGEST\` |"
             echo "| Model | \`$(cat health.json)\` |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  update-manifest:
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency: churn-api-main-manifest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Advance the deployment only if the build is current
+        run: |
+          git fetch origin main
+          # Never overwrite a newer build, a rollout edit or a rollback.
+          if ! git diff --quiet "$GITHUB_SHA" origin/main -- src tests data 'requirements*.txt' Dockerfile .github/workflows/ci.yml deploy/deployment.yaml; then
+            echo "Superseded by changes on main"
+            exit 0
+          fi
+          git switch --detach origin/main
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          file=deploy/deployment.yaml
+          test "$(grep -c '^          image: ' "$file")" = 1
+          sed -i "s|^          image: .*|          image: $image|" "$file"
+          git diff --quiet -- "$file" && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Deploy churn-api $GITHUB_SHA" -- "$file"
+          git push origin HEAD:main

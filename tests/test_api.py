@@ -6,6 +6,7 @@ def test_health_reports_model_version(client):
     assert r.status_code == 200
     body = r.json()
     assert body["status"] == "ok"
+    assert r.headers["X-Model-Version"] == body["model_version"]
     assert {"model_version", "data_file", "auc"} <= body.keys()
 
 

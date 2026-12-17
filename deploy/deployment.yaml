@@ -29,27 +29,6 @@ spec:
         - name: churn-api
           image: ghcr.io/qotadamaghairyh/ai381-lab5-kubernetes:f41ff90fe0d687330c1ca106f2b386ff5d01fc50
           imagePullPolicy: IfNotPresent
-          # Temporary lab drill. Only valid, explicitly marked requests receive 503.
-          command: ["python", "-c"]
-          args:
-            - |
-              from time import monotonic
-
-              import uvicorn
-              from fastapi import HTTPException, Request
-              from fastapi.routing import APIRoute
-
-              from src.app import main
-
-              expires = monotonic() + 300
-
-              def drill(customer: main.Customer, request: Request):
-                  if request.headers.get("X-AI381-Drill") == "unavailable" and monotonic() < expires:
-                      raise HTTPException(status_code=503, detail="Controlled availability drill")
-                  return main.predict(customer)
-
-              main.app.router.routes.insert(0, APIRoute("/predict", drill, methods=["POST"]))
-              uvicorn.run(main.app, host="0.0.0.0", port=8000)
           ports:
             - name: http
               containerPort: 8000

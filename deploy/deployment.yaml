@@ -27,7 +27,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: churn-api
-          image: churn-api:local
+          image: ghcr.io/qotadamaghairyh/ai381-lab5-kubernetes:f41ff90fe0d687330c1ca106f2b386ff5d01fc50
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

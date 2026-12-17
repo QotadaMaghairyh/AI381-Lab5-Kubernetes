@@ -4,7 +4,9 @@ Run from the repository root with Helm and kubectl. The existing churn-api
 Service must have label `app: churn-api` in `default` and port name `http`.
 Helm owns the stack, ServiceMonitor, Prometheus datasource and dashboard
 ConfigMap. Argo CD continues to own the application resources in `deploy/`.
-After editing either monitoring file, repeat this command. No CI build is needed.
+After editing the values or dashboard, repeat this command. No CI build is needed.
+See [prediction availability](SLO.md) for the Helm-managed alert and
+[load testing](../loadtest/README.md) for the private k6 scenarios.
 
 ```bash
 helm upgrade --install monitoring kube-prometheus-stack \

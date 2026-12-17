@@ -34,6 +34,33 @@ kubeControllerManager: {enabled: false}
 kubeScheduler: {enabled: false}
 kubeProxy: {enabled: false}
 
+# Short-window warning for the request-based SLO in monitoring/SLO.md.
+additionalPrometheusRulesMap:
+  churn-availability:
+    groups:
+      - name: churn-api.availability
+        interval: 15s
+        rules:
+          - alert: ChurnPredictionAvailabilityLow
+            expr: |
+              (
+                sum(increase(http_requests_total{namespace="default",service="churn-api",path="/predict",status=~"5.."}[2m]))
+                /
+                sum(increase(http_requests_total{namespace="default",service="churn-api",path="/predict",status=~"[25].."}[2m]))
+                > 0.01
+              )
+              and
+              (sum(increase(http_requests_total{namespace="default",service="churn-api",path="/predict",status=~"[25].."}[2m])) >= 20)
+              and
+              (min(up{namespace="default",service="churn-api"}) == 1)
+            for: 30s
+            labels:
+              severity: warning
+              service: churn-api
+            annotations:
+              summary: Prediction failures exceed the 1% availability budget rate
+              description: More than 1% of eligible predictions returned 5xx over two minutes. Check the API logs and scrape health.
+
 # Helm supplies data.churn-api.json via --set-file. The Grafana sidecar reads it.
 extraManifests:
   churn:

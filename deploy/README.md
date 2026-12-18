@@ -32,5 +32,10 @@ this directory on main. The HPA owns the live replica count.
 ```bash
 kubectl --context minikube create namespace argocd
 kubectl --context minikube -n argocd apply --server-side -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/core-install.yaml
+# Reproduce the lab's polling interval on a fresh install.
+kubectl --context minikube -n argocd patch configmap argocd-cm --type merge \
+  -p '{"data":{"timeout.reconciliation":"30s","timeout.reconciliation.jitter":"5s"}}'
+kubectl --context minikube -n argocd rollout restart statefulset/argocd-application-controller
+kubectl --context minikube -n argocd rollout restart deployment/argocd-repo-server
 kubectl --context minikube -n argocd apply -f argocd/churn-api.yaml
 ```

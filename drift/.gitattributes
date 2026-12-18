@@ -1,0 +1,2 @@
+# Keep the standalone Evidently bundle intact and review its scores in metrics.json.
+drift.html -diff linguist-generated=true
